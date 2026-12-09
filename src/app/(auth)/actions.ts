@@ -53,13 +53,17 @@ export async function login(_prev: FormState, formData: FormData): Promise<FormS
   }
 
   // Le compte doit appartenir à une entreprise active.
-  const { data: membership } = await supabase
+  const { data: membership, error: membershipError } = await supabase
     .from("organization_members")
     .select("org_id")
     .eq("user_id", data.user.id)
     .eq("status", "active")
     .limit(1)
     .maybeSingle();
+  if (membershipError) {
+    // Visible dans les journaux du serveur (ex. Vercel > Logs) : souvent un problème de droits SQL.
+    console.error("[login] lecture des adhésions impossible :", membershipError.code, membershipError.message);
+  }
   if (!membership) {
     await supabase.auth.signOut();
     return { error: "Votre compte n'est rattaché à aucune entreprise active. Contactez votre administrateur.", email };
