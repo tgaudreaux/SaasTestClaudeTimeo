@@ -1,36 +1,100 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# PROSPECT FLOW
 
-## Getting Started
+Plateforme SaaS de prospection commerciale B2B (Next.js 16, TypeScript, Tailwind CSS 4, Supabase).
 
-First, run the development server:
+## État d'avancement
+
+| Module | État |
+|---|---|
+| Portail de connexion (e-mail, mot de passe, afficher/masquer, « Rester connecté », mot de passe oublié) | ✅ Fonctionnel et testé |
+| Mot de passe provisoire à changer obligatoirement à la 1re connexion | ✅ |
+| Limitation des tentatives (5 échecs / 15 min par e-mail, 20 par adresse IP) | ✅ |
+| Rôles : Administrateur, Responsable commercial, Commercial | ✅ |
+| Multi-entreprises avec isolation des données (Row Level Security) | ✅ Testé automatiquement |
+| Gestion des membres (ajout, rôle, désactivation, nouveau mot de passe provisoire) | ✅ |
+| Journal d'activité | ✅ |
+| Tableau de bord (structure, équipe, activité réelle) | ✅ — les indicateurs commerciaux arriveront avec leurs modules |
+| CRM, Recherche de contacts, Hunter.io, ContactOut, E-mails, Relances, Campagnes… | ⏳ Étapes suivantes |
+
+Les modules pas encore développés apparaissent dans le menu avec la mention « Bientôt » et ne sont pas cliquables.
+
+## Installer et lancer sur votre ordinateur
+
+### 1. Logiciels nécessaires
+
+- **Node.js 22 (LTS)** : https://nodejs.org → vérifier avec `node -v`
+- **Git** : https://git-scm.com → vérifier avec `git --version`
+- **VS Code** : https://code.visualstudio.com
+- **Docker Desktop** (pour la base de données locale) : https://www.docker.com/products/docker-desktop
+
+### 2. Installer les dépendances
+
+```bash
+npm install
+```
+
+### 3. Démarrer la base de données Supabase locale
+
+```bash
+npx supabase start
+```
+
+La commande affiche des clés (`PUBLISHABLE_KEY`, `SECRET_KEY`).
+
+### 4. Créer le fichier de configuration
+
+Copiez `.env.example` en `.env.local`, puis collez-y les clés affichées à l'étape 3.
+**Ne publiez jamais `.env.local`** (il est déjà exclu de Git).
+
+### 5. Créer l'entreprise de démonstration et le compte administrateur
+
+```bash
+npm run setup
+```
+
+Le script affiche l'adresse, l'identifiant et un **mot de passe provisoire aléatoire** (affiché une seule fois).
+Pour en générer un nouveau : `npm run setup -- --reset-password`.
+
+### 6. Lancer l'application
 
 ```bash
 npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+Ouvrez http://localhost:3000 et connectez-vous.
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+En local, les e-mails (ex. « Mot de passe oublié ») ne partent pas réellement : ils sont visibles dans Mailpit sur http://127.0.0.1:54324.
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+## Commandes utiles
 
-## Learn More
+| Commande | Rôle |
+|---|---|
+| `npm run dev` | Lance l'application en mode développement |
+| `npm run build` | Vérifie et compile la version de production |
+| `npm test` | Lance les tests automatiques (règles de mot de passe, isolation entre entreprises) |
+| `npm run lint` / `npm run typecheck` | Contrôle qualité du code |
+| `npx supabase db reset` | ⚠️ Réinitialise la base locale (efface toutes les données) |
 
-To learn more about Next.js, take a look at the following resources:
+## Organisation du code
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+```
+src/
+  app/(auth)/          Portail : connexion, mot de passe oublié, changement de mot de passe
+  app/(app)/           Application protégée : tableau de bord, paramètres
+  app/auth/callback/   Retour des liens reçus par e-mail
+  components/          Éléments d'interface (logo, barre latérale, champs…)
+  lib/supabase/        Connexions à Supabase (navigateur / serveur / administrateur)
+  lib/auth/            Session, rôles, limitation des tentatives
+  proxy.ts             Contrôle d'accès exécuté avant chaque page
+supabase/migrations/   Structure de la base de données + règles de sécurité (RLS)
+scripts/setup.ts       Configuration initiale (entreprise + administrateur)
+tests/                 Tests automatiques
+```
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+## Sécurité
 
-## Deploy on Vercel
-
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
-
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+- Mots de passe hachés par Supabase Auth ; jamais stockés en clair, jamais écrits dans le code.
+- Inscription libre désactivée : seuls les administrateurs créent des comptes.
+- Chaque table est protégée par Row Level Security : une entreprise ne peut jamais lire les données d'une autre.
+- La clé secrète Supabase n'est utilisée que côté serveur, après vérification des droits.
+- Protection CSRF intégrée aux actions serveur Next.js ; redirections limitées aux pages internes.

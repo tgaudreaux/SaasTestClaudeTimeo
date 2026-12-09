@@ -1,26 +1,91 @@
 @import "tailwindcss";
 
+/* Le mode sombre s'active via la classe .dark sur <html> (préférence utilisateur). */
+@custom-variant dark (&:where(.dark, .dark *));
+
+/* =====================================================================
+   Jetons de couleur PROSPECT FLOW.
+   Chaque thème (data-theme) ne redéfinit que les couleurs de marque :
+   la personnalisation complète arrivera avec le module « Apparence ».
+   ===================================================================== */
 :root {
-  --background: #ffffff;
-  --foreground: #171717;
+  --pf-primary: #2563eb;
+  --pf-primary-hover: #1d4ed8;
+  --pf-primary-soft: #eff4ff;
+  --pf-accent: #0ea5e9;
+
+  --pf-bg: #f7f8fa;
+  --pf-surface: #ffffff;
+  --pf-surface-2: #f2f4f7;
+  --pf-border: #e4e7ec;
+  --pf-text: #101828;
+  --pf-text-muted: #667085;
+
+  --pf-success: #12805c;
+  --pf-success-soft: #e7f6ef;
+  --pf-warning: #b54708;
+  --pf-warning-soft: #fef4e6;
+  --pf-danger: #c01048;
+  --pf-danger-soft: #fdecf1;
+}
+
+:root[data-theme="night"]   { --pf-primary: #1e3a8a; --pf-primary-hover: #172e6e; --pf-primary-soft: #e8edfa; }
+:root[data-theme="violet"]  { --pf-primary: #7c3aed; --pf-primary-hover: #6d28d9; --pf-primary-soft: #f3eefe; }
+:root[data-theme="emerald"] { --pf-primary: #059669; --pf-primary-hover: #047857; --pf-primary-soft: #e8f7f1; }
+
+.dark {
+  --pf-primary: #4f86f7;
+  --pf-primary-hover: #6b9bff;
+  --pf-primary-soft: #16213a;
+  --pf-bg: #0b0f17;
+  --pf-surface: #111722;
+  --pf-surface-2: #182030;
+  --pf-border: #232c3d;
+  --pf-text: #e6e9ef;
+  --pf-text-muted: #98a2b3;
+  --pf-success-soft: #0f2a20;
+  --pf-warning-soft: #2e1f0c;
+  --pf-danger-soft: #2f1019;
 }
 
 @theme inline {
-  --color-background: var(--background);
-  --color-foreground: var(--foreground);
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
-}
-
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
-  }
+  --color-primary: var(--pf-primary);
+  --color-primary-hover: var(--pf-primary-hover);
+  --color-primary-soft: var(--pf-primary-soft);
+  --color-accent: var(--pf-accent);
+  --color-bg: var(--pf-bg);
+  --color-surface: var(--pf-surface);
+  --color-surface-2: var(--pf-surface-2);
+  --color-line: var(--pf-border);
+  --color-ink: var(--pf-text);
+  --color-muted: var(--pf-text-muted);
+  --color-success: var(--pf-success);
+  --color-success-soft: var(--pf-success-soft);
+  --color-warning: var(--pf-warning);
+  --color-warning-soft: var(--pf-warning-soft);
+  --color-danger: var(--pf-danger);
+  --color-danger-soft: var(--pf-danger-soft);
+  --font-sans: "Inter", ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
 }
 
 body {
-  background: var(--background);
-  color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
+  background: var(--pf-bg);
+  color: var(--pf-text);
+  font-family: var(--font-sans);
+  font-feature-settings: "cv11", "ss01";
 }
+
+/* Composants de base réutilisables (classes « utilitaires » Tailwind 4) */
+@utility pf-input {
+    @apply w-full rounded-lg border border-line bg-surface px-3 py-2.5 text-sm text-ink outline-none transition
+      placeholder:text-muted/70 focus:border-primary focus:ring-4 focus:ring-primary/15 disabled:opacity-60;
+  }
+@utility pf-label { @apply mb-1.5 block text-sm font-medium text-ink; }
+@utility pf-btn {
+    @apply inline-flex items-center justify-center gap-2 rounded-lg px-4 py-2.5 text-sm font-medium transition
+      disabled:cursor-not-allowed disabled:opacity-60 focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-primary/25;
+  }
+@utility pf-btn-primary { @apply pf-btn bg-primary text-white shadow-sm hover:bg-primary-hover; }
+@utility pf-btn-secondary { @apply pf-btn border border-line bg-surface text-ink hover:bg-surface-2; }
+@utility pf-btn-ghost { @apply pf-btn text-muted hover:bg-surface-2 hover:text-ink; }
+@utility pf-card { @apply rounded-xl border border-line bg-surface; }
