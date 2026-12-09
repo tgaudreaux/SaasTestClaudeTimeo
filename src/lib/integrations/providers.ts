@@ -32,6 +32,6 @@ export const PROVIDERS: Record<ProviderId, {
     description: "API officielle de recherche web : profils LinkedIn publics et adresses publiées sur des pages publiques, toujours avec le lien de la page source.",
     uses: ["Profils publics d'une entreprise", "Adresses publiées sur le Web", "Recherche d'une personne"],
     keyUrl: "https://api-dashboard.search.brave.com/",
-    keyHelp: "Créez un compte sur le tableau de bord Brave Search API → abonnement (une offre gratuite existe) → « API Keys ».",
+    keyHelp: "Créez un compte sur le tableau de bord Brave Search API, choisissez une offre, puis ouvrez « API Keys ».",
   },
 };
