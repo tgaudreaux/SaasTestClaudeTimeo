@@ -16,9 +16,15 @@ Plateforme SaaS de prospection commerciale B2B (Next.js 16, TypeScript, Tailwind
 | Tableau de bord : indicateurs réels (prospects, entreprises, e-mails vérifiés, rendez-vous, clients), prochaines actions, répartition par statut | ✅ — les autres indicateurs arriveront avec leurs modules |
 | CRM — Entreprises : liste, recherche, filtres, fiche, détection des doublons | ✅ Testé dans le navigateur |
 | CRM — Contacts : tableau + Kanban (glisser-déposer ou « Déplacer vers… »), plusieurs e-mails et téléphones avec source, date et statut de vérification, coordonnée principale, historique des échanges, prochaine action | ✅ Testé dans le navigateur |
-| Recherche de contacts, Hunter.io, ContactOut, E-mails, Relances, Campagnes… | ⏳ Étapes suivantes |
+| Intégrations : Hunter.io, ContactOut, Brave Search API — clé testée auprès du fournisseur puis chiffrée côté serveur | ✅ Code testé ; appels réels à valider avec vos clés |
+| Recherche de contacts : par entreprise, par personne, vérification d'adresse ; résultats fusionnés avec toutes leurs sources ; ajout au CRM en un clic | ✅ |
+| Automatisation : recherche par lot depuis Entreprises, complétion automatique depuis Contacts, vérification Hunter sur une fiche | ✅ |
+| Modèles d'e-mails (variables, aperçu), Pièces jointes (stockage privé, liens de partage), Agenda (tâches) | ✅ Testé dans le navigateur |
+| E-mails : préparation, ouverture dans votre messagerie, confirmation d'envoi inscrite dans l'historique | ✅ — envoi direct Gmail / Microsoft 365 : étape suivante |
+| Campagnes : destinataires par filtres, brouillons personnalisés, suivi envoyé / a répondu | ✅ |
+| Envoi direct Gmail / Microsoft 365, relances automatiques, import CSV, assistant IA… | ⏳ Étapes suivantes |
 
-Les modules pas encore développés apparaissent dans le menu avec la mention « Bientôt » et ne sont pas cliquables.
+Tous les menus sont cliquables et ouvrent un module fonctionnel.
 
 ## Mettre à jour la base en ligne (Supabase cloud)
 
@@ -31,6 +37,7 @@ ne doit pas être relancé.
 | `20261209100000_foundations.sql` | Entreprises, profils, membres, journal |
 | `20261209120000_explicit_grants.sql` | Droits SQL |
 | `20261210090000_crm.sql` | CRM : entreprises, contacts, e-mails, téléphones, historique |
+| `20261211090000_prospecting_modules.sql` | Intégrations, recherche, modèles, pièces jointes, agenda, e-mails, campagnes |
 
 ## Installer et lancer sur votre ordinateur
 

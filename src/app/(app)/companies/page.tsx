@@ -6,11 +6,17 @@ import { createClient } from "@/lib/supabase/server";
 import { getMemberOptions } from "@/lib/crm/members";
 import { searchTerm } from "@/lib/crm/normalize";
 import { Alert } from "@/components/ui/alert";
+import { BatchForm } from "@/components/search/batch-form";
+import { batchCompanySearch } from "@/app/(app)/search-actions";
+import { getIntegrationStatuses } from "@/lib/integrations/store";
+import { MAX_BATCH_COMPANIES } from "@/lib/search/limits";
 
 export const metadata: Metadata = { title: "Entreprises" };
 
 // Page liée à la session de l'utilisateur : rendue à chaque requête.
 export const instant = false;
+// Les recherches auprès des fournisseurs peuvent prendre plusieurs secondes.
+export const maxDuration = 60;
 
 const PAGE_SIZE = 50;
 const dateFmt = new Intl.DateTimeFormat("fr-FR", { dateStyle: "medium" });
@@ -36,7 +42,8 @@ export default async function CompaniesPage({ searchParams }: PageProps<"/compan
   else if (/^[0-9a-f-]{36}$/.test(owner)) query = query.eq("owner_id", owner);
   if (industry) query = query.ilike("industry", `%${industry}%`);
 
-  const [{ data, count }, members] = await Promise.all([query, getMemberOptions(ctx.org.id)]);
+  const [{ data, count }, members, integrations] = await Promise.all([query, getMemberOptions(ctx.org.id), getIntegrationStatuses(ctx.org.id)]);
+  const canSearch = integrations.hunter.configured || integrations.brave.configured;
   const names = new Map(members.map((m) => [m.id, m.name]));
   const rows = data ?? [];
   const total = count ?? 0;
@@ -80,10 +87,19 @@ export default async function CompaniesPage({ searchParams }: PageProps<"/compan
           {!filtered && <Link href="/companies/new" className="pf-btn-primary mt-5"><Plus size={16} /> Ajouter une entreprise</Link>}
         </div>
       ) : (
+        <BatchForm
+          action={batchCompanySearch}
+          field="company_ids"
+          max={MAX_BATCH_COMPANIES}
+          label="Rechercher les contacts"
+          help="Cochez des entreprises pour rechercher automatiquement leurs contacts auprès de tous les fournisseurs connectés."
+          disabledReason={canSearch ? null : "Recherche automatique : connectez Hunter.io ou la recherche web dans Paramètres → Intégrations."}
+        >
         <div className="pf-card overflow-x-auto">
           <table className="w-full text-sm">
             <thead>
               <tr className="border-b border-line text-left text-xs uppercase tracking-wide text-muted">
+                {canSearch && <th className="w-10 px-4 py-3"><span className="sr-only">Sélection</span></th>}
                 <th className="px-5 py-3 font-medium">Entreprise</th>
                 <th className="px-5 py-3 font-medium">Secteur</th>
                 <th className="px-5 py-3 font-medium">Ville</th>
@@ -95,6 +111,7 @@ export default async function CompaniesPage({ searchParams }: PageProps<"/compan
             <tbody className="divide-y divide-line">
               {rows.map((c) => (
                 <tr key={c.id} className="hover:bg-surface-2/60">
+                  {canSearch && <td className="px-4 py-3"><input type="checkbox" name="company_ids" value={c.id} aria-label={`Sélectionner ${c.name}`} /></td>}
                   <td className="px-5 py-3">
                     <Link href={`/companies/${c.id}`} className="font-medium hover:text-primary">{c.name}</Link>
                     {c.domain && <p className="text-xs text-muted">{c.domain}</p>}
@@ -109,6 +126,7 @@ export default async function CompaniesPage({ searchParams }: PageProps<"/compan
             </tbody>
           </table>
         </div>
+        </BatchForm>
       )}
 
       {total > PAGE_SIZE && (

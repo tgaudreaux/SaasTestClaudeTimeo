@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { ArrowLeft, Building2, CalendarClock, ExternalLink } from "lucide-react";
+import { ArrowLeft, Building2, CalendarClock, CalendarPlus, ExternalLink, Mail, Search } from "lucide-react";
 import { requireContext } from "@/lib/auth/context";
 import { createClient } from "@/lib/supabase/server";
 import { getMemberOptions } from "@/lib/crm/members";
@@ -14,11 +14,17 @@ import { Timeline, type TimelineItem } from "@/components/crm/timeline";
 import { NoteForm } from "@/components/crm/note-form";
 import { DeleteButton } from "@/components/crm/delete-button";
 import { Alert } from "@/components/ui/alert";
+import { RunButton } from "@/components/search/run-button";
+import { searchContact } from "@/app/(app)/search-actions";
+import { getIntegrationStatuses } from "@/lib/integrations/store";
+import { TaskList, type TaskView } from "@/components/agenda/task-list";
 
 export const metadata: Metadata = { title: "Contact" };
 
 // Page liée à la session de l'utilisateur : rendue à chaque requête.
 export const instant = false;
+// Les recherches auprès des fournisseurs peuvent prendre plusieurs secondes.
+export const maxDuration = 60;
 
 const dateFmt = new Intl.DateTimeFormat("fr-FR", { dateStyle: "medium" });
 
@@ -42,11 +48,14 @@ export default async function ContactPage({ params, searchParams }: PageProps<"/
     .maybeSingle();
   if (!contact) notFound();
 
-  const [{ data: notes }, { data: companies }, members] = await Promise.all([
+  const [{ data: notes }, { data: companies }, members, integrations, { data: tasks }] = await Promise.all([
     supabase.from("notes").select("id, kind, body, occurred_at, profiles(full_name, email)").eq("contact_id", id).order("occurred_at", { ascending: false }).limit(100),
     supabase.from("companies").select("id, name").eq("org_id", ctx.org.id).order("name").limit(1000),
     getMemberOptions(ctx.org.id),
+    getIntegrationStatuses(ctx.org.id),
+    supabase.from("tasks").select("id, title, kind, due_at, done_at, assignee_id").eq("contact_id", id).is("done_at", null).order("due_at", { nullsFirst: false }).limit(20),
   ]);
+  const canSearch = integrations.hunter.configured || integrations.contactout.configured || integrations.brave.configured;
 
   const toChannel = (r: ChannelRow): Channel => ({
     id: r.id,
@@ -101,7 +110,16 @@ export default async function ContactPage({ params, searchParams }: PageProps<"/
             </p>
           </div>
         </div>
-        <div className="flex items-center gap-3">
+        <div className="flex flex-wrap items-center gap-2">
+          {canSearch && (
+            <RunButton action={searchContact.bind(null, contact.id)} pendingLabel="Recherche…" className="pf-btn-secondary py-2">
+              <Search size={15} /> Rechercher ses coordonnées
+            </RunButton>
+          )}
+          {contact.status !== "do_not_contact" && emails.length > 0 && (
+            <Link href={`/emails/new?contact=${contact.id}`} className="pf-btn-secondary py-2"><Mail size={15} /> Préparer un e-mail</Link>
+          )}
+          <Link href={`/agenda?contact=${contact.id}`} className="pf-btn-secondary py-2"><CalendarPlus size={15} /> Planifier une tâche</Link>
           <StatusSelect contactId={contact.id} status={contact.status as ProspectStatus} />
           {ctx.role !== "sales" && (
             <DeleteButton label="Supprimer" confirmText={`Supprimer définitivement ${fullName} et tout son historique ?`} onDelete={deleteContact.bind(null, contact.id)} />
@@ -113,7 +131,7 @@ export default async function ContactPage({ params, searchParams }: PageProps<"/
         <div className="space-y-6 lg:col-span-2">
           <section className="pf-card p-5">
             <h2 className="mb-3 text-sm font-semibold">Adresses e-mail</h2>
-            <ChannelList type="email" contactId={contact.id} items={emails} />
+            <ChannelList type="email" contactId={contact.id} items={emails} canVerify={integrations.hunter.configured} />
           </section>
           <section className="pf-card p-5">
             <h2 className="mb-3 text-sm font-semibold">Téléphones professionnels</h2>
@@ -144,6 +162,13 @@ export default async function ContactPage({ params, searchParams }: PageProps<"/
               <dt className="text-muted">Créé le</dt><dd>{dateFmt.format(new Date(contact.created_at))}</dd>
               <dt className="text-muted">Modifié le</dt><dd>{dateFmt.format(new Date(contact.updated_at))}</dd>
             </dl>
+          </section>
+          <section className="pf-card p-5">
+            <div className="mb-2 flex items-center justify-between">
+              <h2 className="text-sm font-semibold">Tâches à faire</h2>
+              <Link href={`/agenda?contact=${contact.id}`} className="text-xs font-medium text-primary hover:underline">Ajouter</Link>
+            </div>
+            <TaskList compact tasks={(tasks ?? []).map<TaskView>((t) => ({ id: t.id, title: t.title, kind: t.kind, dueAt: t.due_at, done: Boolean(t.done_at), assignee: members.find((m) => m.id === t.assignee_id)?.name ?? null, contact: null }))} empty="Aucune tâche en cours." />
           </section>
           <details className="pf-card p-5">
             <summary className="cursor-pointer text-sm font-semibold">Modifier la fiche</summary>

@@ -9,6 +9,7 @@ import { formatPhone } from "@/lib/crm/normalize";
 import { VerificationBadge } from "./badges";
 import { FormFeedback } from "./form-feedback";
 import { Alert } from "@/components/ui/alert";
+import { verifyContactEmail } from "@/app/(app)/search-actions";
 
 export type Channel = {
   id: string;
@@ -39,7 +40,7 @@ function CopyButton({ value }: { value: string }) {
 }
 
 /** Liste des e-mails ou téléphones d'un contact, avec provenance et statut de vérification. */
-export function ChannelList({ type, contactId, items }: { type: "email" | "phone"; contactId: string; items: Channel[] }) {
+export function ChannelList({ type, contactId, items, canVerify = false }: { type: "email" | "phone"; contactId: string; items: Channel[]; canVerify?: boolean }) {
   const [pending, start] = useTransition();
   const [error, setError] = useState<string | null>(null);
   const [adding, setAdding] = useState(false);
@@ -93,6 +94,17 @@ export function ChannelList({ type, contactId, items }: { type: "email" | "phone
             >
               {VERIFICATION_STATUSES.map((s) => <option key={s} value={s}>{VERIFICATION_LABELS[s]}</option>)}
             </select>
+            {canVerify && type === "email" && (
+              <button
+                type="button"
+                disabled={pending}
+                title="Vérifier la délivrabilité avec Hunter.io"
+                onClick={() => run(() => verifyContactEmail(c.id))}
+                className="rounded-md border border-line px-1.5 py-1 text-xs text-muted hover:bg-surface-2 hover:text-ink"
+              >
+                Vérifier
+              </button>
+            )}
             <CopyButton value={c.value} />
             <button
               type="button"

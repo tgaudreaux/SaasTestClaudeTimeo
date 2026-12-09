@@ -9,11 +9,17 @@ import { PROSPECT_STATUSES, STATUS_LABELS, type ProspectStatus, type Verificatio
 import { StatusBadge, VerificationBadge } from "@/components/crm/badges";
 import { Kanban, type KanbanCard } from "@/components/crm/kanban";
 import { Alert } from "@/components/ui/alert";
+import { BatchForm } from "@/components/search/batch-form";
+import { batchEnrichContacts } from "@/app/(app)/search-actions";
+import { getIntegrationStatuses } from "@/lib/integrations/store";
+import { MAX_BATCH_CONTACTS } from "@/lib/search/limits";
 
 export const metadata: Metadata = { title: "Contacts" };
 
 // Page liée à la session de l'utilisateur : rendue à chaque requête.
 export const instant = false;
+// Les recherches auprès des fournisseurs peuvent prendre plusieurs secondes.
+export const maxDuration = 60;
 
 const PAGE_SIZE = 50;
 const KANBAN_LIMIT = 500;
@@ -55,7 +61,8 @@ export default async function ContactsPage({ searchParams }: PageProps<"/contact
   else if (/^[0-9a-f-]{36}$/.test(owner)) query = query.eq("owner_id", owner);
   query = view === "kanban" ? query.limit(KANBAN_LIMIT) : query.range((page - 1) * PAGE_SIZE, page * PAGE_SIZE - 1);
 
-  const [{ data, count }, members] = await Promise.all([query, getMemberOptions(ctx.org.id)]);
+  const [{ data, count }, members, integrations] = await Promise.all([query, getMemberOptions(ctx.org.id), getIntegrationStatuses(ctx.org.id)]);
+  const canEnrich = integrations.hunter.configured || integrations.contactout.configured;
   const names = new Map(members.map((m) => [m.id, m.name]));
   const rows = data ?? [];
   const total = count ?? 0;
@@ -125,10 +132,19 @@ export default async function ContactsPage({ searchParams }: PageProps<"/contact
       ) : rows.length === 0 ? (
         <p className="pf-card px-6 py-12 text-center text-sm text-muted">Aucun contact ne correspond aux filtres.</p>
       ) : (
+        <BatchForm
+          action={batchEnrichContacts}
+          field="contact_ids"
+          max={MAX_BATCH_CONTACTS}
+          label="Compléter automatiquement"
+          help="Cochez des contacts : leurs adresses professionnelles sont recherchées (Hunter.io, ContactOut) et ajoutées avec leur source et leur statut."
+          disabledReason={canEnrich ? null : "Complétion automatique : connectez Hunter.io ou ContactOut dans Paramètres → Intégrations."}
+        >
         <div className="pf-card overflow-x-auto">
           <table className="w-full text-sm">
             <thead>
               <tr className="border-b border-line text-left text-xs uppercase tracking-wide text-muted">
+                {canEnrich && <th className="w-10 px-4 py-3"><span className="sr-only">Sélection</span></th>}
                 <th className="px-5 py-3 font-medium">Contact</th>
                 <th className="px-5 py-3 font-medium">Entreprise</th>
                 <th className="px-5 py-3 font-medium">E-mail principal</th>
@@ -144,6 +160,7 @@ export default async function ContactsPage({ searchParams }: PageProps<"/contact
                 const company = c.companies as unknown as { name: string } | null;
                 return (
                   <tr key={c.id} className="hover:bg-surface-2/60">
+                    {canEnrich && <td className="px-4 py-3"><input type="checkbox" name="contact_ids" value={c.id} aria-label={`Sélectionner ${c.first_name} ${c.last_name}`} /></td>}
                     <td className="px-5 py-3">
                       <Link href={`/contacts/${c.id}`} className="font-medium hover:text-primary">{c.first_name} {c.last_name}</Link>
                       {c.job_title && <p className="text-xs text-muted">{c.job_title}</p>}
@@ -170,6 +187,7 @@ export default async function ContactsPage({ searchParams }: PageProps<"/contact
             </tbody>
           </table>
         </div>
+        </BatchForm>
       )}
 
       {view === "table" && total > PAGE_SIZE && (

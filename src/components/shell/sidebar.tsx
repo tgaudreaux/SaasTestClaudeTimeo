@@ -11,25 +11,25 @@ import { Brand } from "@/components/logo";
 type Item = { label: string; href?: string; icon: LucideIcon; soon?: boolean; adminOnly?: boolean };
 type Section = { title?: string; items: Item[] };
 
-// Les modules non encore développés sont affichés comme « Bientôt » et ne sont pas cliquables.
+// Un module sans « href » serait affiché comme « Bientôt » (non cliquable).
 const sections: Section[] = [
   { items: [{ label: "Tableau de bord", href: "/dashboard", icon: LayoutDashboard }] },
   {
     title: "Prospection",
     items: [
-      { label: "Recherche de contacts", icon: Search, soon: true },
+      { label: "Recherche de contacts", href: "/search", icon: Search },
       { label: "Entreprises", href: "/companies", icon: Building2 },
       { label: "Contacts", href: "/contacts", icon: Users },
-      { label: "Campagnes", icon: Megaphone, soon: true },
+      { label: "Campagnes", href: "/campaigns", icon: Megaphone },
     ],
   },
   {
     title: "Communication",
     items: [
-      { label: "E-mails", icon: Mail, soon: true },
-      { label: "Modèles", icon: FileText, soon: true },
-      { label: "Pièces jointes", icon: Paperclip, soon: true },
-      { label: "Agenda commercial", icon: CalendarDays, soon: true },
+      { label: "E-mails", href: "/emails", icon: Mail },
+      { label: "Modèles", href: "/templates", icon: FileText },
+      { label: "Pièces jointes", href: "/attachments", icon: Paperclip },
+      { label: "Agenda commercial", href: "/agenda", icon: CalendarDays },
     ],
   },
   {
@@ -37,7 +37,7 @@ const sections: Section[] = [
     items: [
       { label: "Membres de l'équipe", href: "/settings/members", icon: UserCog, adminOnly: true },
       { label: "Mon mot de passe", href: "/change-password", icon: ShieldCheck },
-      { label: "Intégrations", icon: Settings, soon: true },
+      { label: "Intégrations", href: "/settings/integrations", icon: Settings },
     ],
   },
 ];

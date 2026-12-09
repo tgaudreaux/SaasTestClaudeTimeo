@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { ArrowLeft, ExternalLink, Globe, MapPin, Phone, Plus, UserRound } from "lucide-react";
+import { ArrowLeft, CalendarPlus, ExternalLink, Globe, MapPin, Phone, Plus, Search, UserRound } from "lucide-react";
 import { requireContext } from "@/lib/auth/context";
 import { createClient } from "@/lib/supabase/server";
 import { getMemberOptions } from "@/lib/crm/members";
@@ -13,12 +13,17 @@ import { StatusBadge } from "@/components/crm/badges";
 import { Timeline, type TimelineItem } from "@/components/crm/timeline";
 import { NoteForm } from "@/components/crm/note-form";
 import { DeleteButton } from "@/components/crm/delete-button";
+import { RunButton } from "@/components/search/run-button";
+import { searchCompanyContacts } from "@/app/(app)/search-actions";
+import { getIntegrationStatuses } from "@/lib/integrations/store";
 import { Alert } from "@/components/ui/alert";
 
 export const metadata: Metadata = { title: "Entreprise" };
 
 // Page liée à la session de l'utilisateur : rendue à chaque requête.
 export const instant = false;
+// Les recherches auprès des fournisseurs peuvent prendre plusieurs secondes.
+export const maxDuration = 60;
 
 const dateFmt = new Intl.DateTimeFormat("fr-FR", { dateStyle: "medium" });
 
@@ -31,6 +36,8 @@ export default async function CompanyPage({ params, searchParams }: PageProps<"/
   const supabase = await createClient();
   const { data: company } = await supabase.from("companies").select("*").eq("id", id).eq("org_id", ctx.org.id).maybeSingle();
   if (!company) notFound();
+  const integrations = await getIntegrationStatuses(ctx.org.id);
+  const canSearch = integrations.hunter.configured || integrations.brave.configured;
 
   const [{ data: contacts }, members] = await Promise.all([
     supabase
@@ -79,6 +86,17 @@ export default async function CompanyPage({ params, searchParams }: PageProps<"/
             <p className="text-sm text-muted">{[company.industry, company.city].filter(Boolean).join(" · ") || "Secteur et ville non renseignés"}</p>
           </div>
         </div>
+        <div className="flex flex-wrap items-center gap-2">
+          {canSearch ? (
+            <RunButton action={searchCompanyContacts.bind(null, company.id)} pendingLabel="Recherche auprès des fournisseurs…" className="pf-btn-primary py-2">
+              <Search size={15} /> Rechercher des contacts
+            </RunButton>
+          ) : (
+            <Link href="/settings/integrations" className="pf-btn-secondary py-2" title="Aucun fournisseur de données n'est connecté">
+              <Search size={15} /> Connecter un fournisseur de recherche
+            </Link>
+          )}
+          <Link href={`/agenda?company=${company.id}`} className="pf-btn-secondary py-2"><CalendarPlus size={15} /> Planifier une tâche</Link>
         {canDelete && (
           <DeleteButton
             label="Supprimer"
@@ -86,6 +104,7 @@ export default async function CompanyPage({ params, searchParams }: PageProps<"/
             onDelete={deleteCompany.bind(null, company.id)}
           />
         )}
+        </div>
       </div>
 
       <div className="grid gap-6 lg:grid-cols-3">

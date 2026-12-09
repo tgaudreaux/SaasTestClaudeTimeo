@@ -1,4 +1,4 @@
-import { CalendarCheck, FileText, Phone, RefreshCw } from "lucide-react";
+import { CalendarCheck, FileText, Phone, RefreshCw, Mail } from "lucide-react";
 import { NOTE_KIND_LABELS, STATUS_LABELS, type NoteKind, type ProspectStatus } from "@/lib/crm/constants";
 
 export type TimelineItem = {
@@ -10,7 +10,7 @@ export type TimelineItem = {
   contact?: { id: string; name: string } | null;
 };
 
-const icons = { note: FileText, call: Phone, meeting: CalendarCheck, status_change: RefreshCw };
+const icons = { note: FileText, call: Phone, meeting: CalendarCheck, status_change: RefreshCw, email: Mail };
 const fmt = new Intl.DateTimeFormat("fr-FR", { dateStyle: "medium", timeStyle: "short" });
 
 function statusText(body: string) {

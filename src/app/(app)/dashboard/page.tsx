@@ -7,6 +7,7 @@ import {
 import { requireContext } from "@/lib/auth/context";
 import { createClient } from "@/lib/supabase/server";
 import { timeMarks } from "@/lib/time";
+import { getIntegrationStatuses } from "@/lib/integrations/store";
 import { ROLE_LABELS, type MemberRole } from "@/lib/auth/roles";
 import { Alert } from "@/components/ui/alert";
 import { StatusBadge } from "@/components/crm/badges";
@@ -23,11 +24,11 @@ type Kpi = { key: string; label: string; icon: typeof Users; module: string; hin
 const kpis: Kpi[] = [
   { key: "prospects", label: "Prospects", icon: Users, module: "CRM", hint: "Contacts enregistrés" },
   { key: "newCompanies", label: "Nouvelles entreprises", icon: Building2, module: "CRM", hint: "Ajoutées ces 30 derniers jours" },
-  { key: "enriched", label: "Contacts enrichis", icon: Sparkles, module: "Recherche" },
+  { key: "enriched", label: "Contacts enrichis", icon: Sparkles, module: "Recherche", hint: "Avec une adresse issue de la recherche" },
   { key: "verified", label: "E-mails vérifiés", icon: MailCheck, module: "CRM", hint: "Adresses au statut « Vérifié »" },
-  { key: "sent", label: "E-mails envoyés", icon: Mail, module: "E-mails" },
-  { key: "replies", label: "Réponses reçues", icon: MessageSquareReply, module: "E-mails" },
-  { key: "followups", label: "Relances programmées", icon: Repeat, module: "Relances" },
+  { key: "sent", label: "E-mails envoyés", icon: Mail, module: "E-mails", hint: "Envois confirmés, 30 derniers jours" },
+  { key: "replies", label: "Réponses reçues", icon: MessageSquareReply, module: "E-mails", hint: "Destinataires de campagne ayant répondu" },
+  { key: "followups", label: "Relances programmées", icon: Repeat, module: "Agenda", hint: "Tâches de relance à faire" },
   { key: "meetings", label: "Rendez-vous", icon: CalendarCheck, module: "CRM", hint: "Comptes rendus de rendez-vous" },
   { key: "opportunities", label: "Opportunités", icon: Target, module: "Pipeline" },
   { key: "won", label: "Clients convertis", icon: Handshake, module: "CRM", hint: "Contacts au statut « Client gagné »" },
@@ -46,6 +47,8 @@ const ACTION_LABELS: Record<string, string> = {
   "member.password_reset": "Mot de passe provisoire régénéré",
   "company.deleted": "Entreprise supprimée",
   "contact.deleted": "Contact supprimé",
+  "integration.updated": "Clé d'intégration enregistrée",
+  "integration.removed": "Clé d'intégration retirée",
 };
 
 const dateFmt = new Intl.DateTimeFormat("fr-FR", { dateStyle: "short", timeStyle: "short" });
@@ -75,7 +78,7 @@ export default async function DashboardPage({ searchParams }: PageProps<"/dashbo
   // Indicateurs calculés à partir des données réelles du CRM (filtrées par RLS).
   const { since, today } = await timeMarks(30);
   const head = { count: "exact" as const, head: true };
-  const [prospects, newCompanies, verified, meetings, won, statusRows, myActions] = await Promise.all([
+  const [prospects, newCompanies, verified, meetings, won, statusRows, myActions, enrichedRows, sentCount, replies, followups, integrations] = await Promise.all([
     supabase.from("contacts").select("id", head).eq("org_id", ctx.org.id),
     supabase.from("companies").select("id", head).eq("org_id", ctx.org.id).gte("created_at", since),
     supabase.from("contact_emails").select("id", head).eq("org_id", ctx.org.id).eq("verification_status", "verified"),
@@ -90,8 +93,17 @@ export default async function DashboardPage({ searchParams }: PageProps<"/dashbo
       .not("next_action", "is", null)
       .order("next_action_at", { ascending: true, nullsFirst: false })
       .limit(6),
+    supabase.from("contact_emails").select("contact_id").eq("org_id", ctx.org.id).or("source.ilike.%Hunter%,source.ilike.%ContactOut%,source.ilike.%Recherche web%").limit(10000),
+    supabase.from("email_messages").select("id", head).eq("org_id", ctx.org.id).eq("status", "sent").gte("sent_at", since),
+    supabase.from("campaign_members").select("id", head).eq("org_id", ctx.org.id).eq("status", "replied"),
+    supabase.from("tasks").select("id", head).eq("org_id", ctx.org.id).eq("kind", "follow_up").is("done_at", null),
+    getIntegrationStatuses(ctx.org.id),
   ]);
   const values: Record<string, number | undefined> = {
+    enriched: new Set((enrichedRows.data ?? []).map((r) => r.contact_id)).size,
+    sent: sentCount.count ?? 0,
+    replies: replies.count ?? 0,
+    followups: followups.count ?? 0,
     prospects: prospects.count ?? 0,
     newCompanies: newCompanies.count ?? 0,
     verified: verified.count ?? 0,
@@ -118,8 +130,13 @@ export default async function DashboardPage({ searchParams }: PageProps<"/dashbo
       hint: `${activeCount} membre${activeCount > 1 ? "s" : ""} actif${activeCount > 1 ? "s" : ""}`,
       href: ctx.role === "admin" ? "/settings/members" : undefined,
     },
-    { done: false, label: "Connecter Hunter.io et ContactOut", hint: "Disponible avec le module Intégrations" },
-    { done: false, label: "Connecter votre messagerie", hint: "Gmail ou Microsoft 365 — module E-mails" },
+    {
+      done: integrations.hunter.configured || integrations.contactout.configured || integrations.brave.configured,
+      label: "Connecter Hunter.io, ContactOut ou la recherche web",
+      hint: (["hunter", "contactout", "brave"] as const).filter((p) => integrations[p].configured).length + " fournisseur(s) connecté(s) sur 3",
+      href: "/settings/integrations",
+    },
+    { done: false, label: "Connecter votre messagerie", hint: "Gmail ou Microsoft 365 — prochaine étape (en attendant : E-mails → « Ouvrir dans ma messagerie »)" },
   ];
   const firstName = ctx.profile.fullName.split(" ")[0];
 

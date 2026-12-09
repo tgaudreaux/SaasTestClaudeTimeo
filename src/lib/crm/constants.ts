@@ -63,12 +63,13 @@ export const PHONE_KIND_LABELS: Record<PhoneKind, string> = {
 };
 
 export const NOTE_KINDS = ["note", "call", "meeting"] as const;
-export type NoteKind = (typeof NOTE_KINDS)[number] | "status_change";
+export type NoteKind = (typeof NOTE_KINDS)[number] | "status_change" | "email";
 export const NOTE_KIND_LABELS: Record<NoteKind, string> = {
   note: "Note",
   call: "Compte rendu d'appel",
   meeting: "Compte rendu de rendez-vous",
   status_change: "Changement de statut",
+  email: "E-mail envoyé",
 };
 
 /** Sources proposées lors d'une saisie manuelle (la saisie libre reste possible). */
