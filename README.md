@@ -13,10 +13,24 @@ Plateforme SaaS de prospection commerciale B2B (Next.js 16, TypeScript, Tailwind
 | Multi-entreprises avec isolation des données (Row Level Security) | ✅ Testé automatiquement |
 | Gestion des membres (ajout, rôle, désactivation, nouveau mot de passe provisoire) | ✅ |
 | Journal d'activité | ✅ |
-| Tableau de bord (structure, équipe, activité réelle) | ✅ — les indicateurs commerciaux arriveront avec leurs modules |
-| CRM, Recherche de contacts, Hunter.io, ContactOut, E-mails, Relances, Campagnes… | ⏳ Étapes suivantes |
+| Tableau de bord : indicateurs réels (prospects, entreprises, e-mails vérifiés, rendez-vous, clients), prochaines actions, répartition par statut | ✅ — les autres indicateurs arriveront avec leurs modules |
+| CRM — Entreprises : liste, recherche, filtres, fiche, détection des doublons | ✅ Testé dans le navigateur |
+| CRM — Contacts : tableau + Kanban (glisser-déposer ou « Déplacer vers… »), plusieurs e-mails et téléphones avec source, date et statut de vérification, coordonnée principale, historique des échanges, prochaine action | ✅ Testé dans le navigateur |
+| Recherche de contacts, Hunter.io, ContactOut, E-mails, Relances, Campagnes… | ⏳ Étapes suivantes |
 
 Les modules pas encore développés apparaissent dans le menu avec la mention « Bientôt » et ne sont pas cliquables.
+
+## Mettre à jour la base en ligne (Supabase cloud)
+
+À chaque nouveau module, un fichier est ajouté dans `supabase/migrations/`. Pour la version en ligne, exécutez **dans l'ordre**
+chaque nouveau fichier dans Supabase → **SQL Editor** (nouveau snippet → coller le contenu → **Run**). Un fichier déjà exécuté
+ne doit pas être relancé.
+
+| Fichier | Contenu |
+|---|---|
+| `20261209100000_foundations.sql` | Entreprises, profils, membres, journal |
+| `20261209120000_explicit_grants.sql` | Droits SQL |
+| `20261210090000_crm.sql` | CRM : entreprises, contacts, e-mails, téléphones, historique |
 
 ## Installer et lancer sur votre ordinateur
 

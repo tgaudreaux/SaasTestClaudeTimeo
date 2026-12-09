@@ -6,27 +6,31 @@ import {
 } from "lucide-react";
 import { requireContext } from "@/lib/auth/context";
 import { createClient } from "@/lib/supabase/server";
+import { timeMarks } from "@/lib/time";
 import { ROLE_LABELS, type MemberRole } from "@/lib/auth/roles";
 import { Alert } from "@/components/ui/alert";
+import { StatusBadge } from "@/components/crm/badges";
+import { PROSPECT_STATUSES, STATUS_LABELS, type ProspectStatus } from "@/lib/crm/constants";
 
 // Page liée à la session de l'utilisateur : rendue à chaque requête.
 export const instant = false;
 
 export const metadata: Metadata = { title: "Tableau de bord" };
 
-// Indicateurs commerciaux : ils seront calculés à partir des données réelles
-// dès que les modules correspondants (CRM, e-mails, campagnes) seront livrés.
-const kpis = [
-  { label: "Prospects", icon: Users, module: "CRM" },
-  { label: "Nouvelles entreprises", icon: Building2, module: "CRM" },
-  { label: "Contacts enrichis", icon: Sparkles, module: "Recherche" },
-  { label: "E-mails vérifiés", icon: MailCheck, module: "Recherche" },
-  { label: "E-mails envoyés", icon: Mail, module: "E-mails" },
-  { label: "Réponses reçues", icon: MessageSquareReply, module: "E-mails" },
-  { label: "Relances programmées", icon: Repeat, module: "Relances" },
-  { label: "Rendez-vous", icon: CalendarCheck, module: "Suivi" },
-  { label: "Opportunités", icon: Target, module: "Pipeline" },
-  { label: "Clients convertis", icon: Handshake, module: "Pipeline" },
+// Indicateurs commerciaux : « value » est calculé à partir des données réelles ;
+// sans valeur, l'indicateur attend la mise en service de son module.
+type Kpi = { key: string; label: string; icon: typeof Users; module: string; hint?: string };
+const kpis: Kpi[] = [
+  { key: "prospects", label: "Prospects", icon: Users, module: "CRM", hint: "Contacts enregistrés" },
+  { key: "newCompanies", label: "Nouvelles entreprises", icon: Building2, module: "CRM", hint: "Ajoutées ces 30 derniers jours" },
+  { key: "enriched", label: "Contacts enrichis", icon: Sparkles, module: "Recherche" },
+  { key: "verified", label: "E-mails vérifiés", icon: MailCheck, module: "CRM", hint: "Adresses au statut « Vérifié »" },
+  { key: "sent", label: "E-mails envoyés", icon: Mail, module: "E-mails" },
+  { key: "replies", label: "Réponses reçues", icon: MessageSquareReply, module: "E-mails" },
+  { key: "followups", label: "Relances programmées", icon: Repeat, module: "Relances" },
+  { key: "meetings", label: "Rendez-vous", icon: CalendarCheck, module: "CRM", hint: "Comptes rendus de rendez-vous" },
+  { key: "opportunities", label: "Opportunités", icon: Target, module: "Pipeline" },
+  { key: "won", label: "Clients convertis", icon: Handshake, module: "CRM", hint: "Contacts au statut « Client gagné »" },
 ];
 
 const ACTION_LABELS: Record<string, string> = {
@@ -40,6 +44,8 @@ const ACTION_LABELS: Record<string, string> = {
   "member.disabled": "Membre désactivé",
   "member.enabled": "Membre réactivé",
   "member.password_reset": "Mot de passe provisoire régénéré",
+  "company.deleted": "Entreprise supprimée",
+  "contact.deleted": "Contact supprimé",
 };
 
 const dateFmt = new Intl.DateTimeFormat("fr-FR", { dateStyle: "short", timeStyle: "short" });
@@ -65,6 +71,37 @@ export default async function DashboardPage({ searchParams }: PageProps<"/dashbo
           .limit(8)
       : Promise.resolve({ data: null }),
   ]);
+
+  // Indicateurs calculés à partir des données réelles du CRM (filtrées par RLS).
+  const { since, today } = await timeMarks(30);
+  const head = { count: "exact" as const, head: true };
+  const [prospects, newCompanies, verified, meetings, won, statusRows, myActions] = await Promise.all([
+    supabase.from("contacts").select("id", head).eq("org_id", ctx.org.id),
+    supabase.from("companies").select("id", head).eq("org_id", ctx.org.id).gte("created_at", since),
+    supabase.from("contact_emails").select("id", head).eq("org_id", ctx.org.id).eq("verification_status", "verified"),
+    supabase.from("notes").select("id", head).eq("org_id", ctx.org.id).eq("kind", "meeting"),
+    supabase.from("contacts").select("id", head).eq("org_id", ctx.org.id).eq("status", "won"),
+    supabase.from("contacts").select("status").eq("org_id", ctx.org.id).limit(10000),
+    supabase
+      .from("contacts")
+      .select("id, first_name, last_name, status, next_action, next_action_at, companies(name)")
+      .eq("org_id", ctx.org.id)
+      .eq("owner_id", ctx.user.id)
+      .not("next_action", "is", null)
+      .order("next_action_at", { ascending: true, nullsFirst: false })
+      .limit(6),
+  ]);
+  const values: Record<string, number | undefined> = {
+    prospects: prospects.count ?? 0,
+    newCompanies: newCompanies.count ?? 0,
+    verified: verified.count ?? 0,
+    meetings: meetings.count ?? 0,
+    won: won.count ?? 0,
+  };
+  const byStatus = new Map<ProspectStatus, number>();
+  for (const r of statusRows.data ?? []) byStatus.set(r.status as ProspectStatus, (byStatus.get(r.status as ProspectStatus) ?? 0) + 1);
+  const maxStatus = Math.max(1, ...byStatus.values());
+  const dayFmt = new Intl.DateTimeFormat("fr-FR", { day: "numeric", month: "short" });
 
   const team = (members ?? []).map((m) => ({
     role: m.role as MemberRole,
@@ -99,21 +136,87 @@ export default async function DashboardPage({ searchParams }: PageProps<"/dashbo
       <section aria-labelledby="kpi-title">
         <div className="mb-3 flex items-baseline justify-between">
           <h2 id="kpi-title" className="text-sm font-semibold text-ink">Indicateurs commerciaux</h2>
-          <p className="text-xs text-muted">Alimentés automatiquement par chaque module dès sa mise en service</p>
+          <p className="text-xs text-muted">Calculés à partir de vos données ; les autres s&apos;activeront avec leur module</p>
         </div>
         <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5">
-          {kpis.map(({ label, icon: Icon, module }) => (
-            <div key={label} className="pf-card p-4">
-              <div className="flex items-center justify-between text-muted">
-                <span className="text-xs font-medium">{label}</span>
-                <Icon size={16} />
+          {kpis.map(({ key, label, icon: Icon, module, hint }) => {
+            const value = values[key];
+            return (
+              <div key={key} className="pf-card p-4">
+                <div className="flex items-center justify-between text-muted">
+                  <span className="text-xs font-medium">{label}</span>
+                  <Icon size={16} />
+                </div>
+                {value === undefined ? (
+                  <>
+                    <p className="mt-3 text-2xl font-semibold text-muted/50" aria-label="Pas encore de données">—</p>
+                    <p className="mt-1 text-[11px] text-muted">Module {module} à venir</p>
+                  </>
+                ) : (
+                  <>
+                    <p className="mt-3 text-2xl font-semibold tabular-nums">{value.toLocaleString("fr-FR")}</p>
+                    <p className="mt-1 text-[11px] text-muted">{hint}</p>
+                  </>
+                )}
               </div>
-              <p className="mt-3 text-2xl font-semibold text-muted/50" aria-label="Pas encore de données">—</p>
-              <p className="mt-1 text-[11px] text-muted">Module {module} à venir</p>
-            </div>
-          ))}
+            );
+          })}
         </div>
       </section>
+
+      <div className="grid gap-6 lg:grid-cols-2">
+        <section className="pf-card p-6">
+          <div className="flex items-center justify-between">
+            <h2 className="text-sm font-semibold">Mes prochaines actions</h2>
+            <Link href="/contacts?owner=me" className="text-xs font-medium text-primary hover:underline">Mes contacts</Link>
+          </div>
+          {myActions.data?.length ? (
+            <ul className="mt-4 divide-y divide-line">
+              {myActions.data.map((a) => {
+                const late = a.next_action_at && a.next_action_at < today;
+                const company = a.companies as unknown as { name: string } | null;
+                return (
+                  <li key={a.id} className="flex items-center gap-3 py-2.5">
+                    <span className={`w-14 shrink-0 text-xs font-medium ${late ? "text-danger" : "text-muted"}`}>
+                      {a.next_action_at ? dayFmt.format(new Date(a.next_action_at)) : "—"}
+                    </span>
+                    <div className="min-w-0 flex-1">
+                      <p className="truncate text-sm">{a.next_action}</p>
+                      <Link href={`/contacts/${a.id}`} className="text-xs text-muted hover:text-primary">
+                        {a.first_name} {a.last_name}{company ? ` · ${company.name}` : ""}
+                      </Link>
+                    </div>
+                    <StatusBadge status={a.status as ProspectStatus} />
+                  </li>
+                );
+              })}
+            </ul>
+          ) : (
+            <p className="mt-3 text-sm text-muted">Aucune action planifiée. Renseignez une « prochaine action » sur vos fiches contacts.</p>
+          )}
+        </section>
+
+        <section className="pf-card p-6">
+          <h2 className="text-sm font-semibold">Répartition des prospects par statut</h2>
+          {byStatus.size ? (
+            <ul className="mt-4 space-y-2">
+              {PROSPECT_STATUSES.filter((st) => byStatus.has(st)).map((st) => (
+                <li key={st}>
+                  <Link href={`/contacts?status=${st}`} className="group grid grid-cols-[150px_1fr_32px] items-center gap-3 text-xs">
+                    <span className="truncate text-muted group-hover:text-ink">{STATUS_LABELS[st]}</span>
+                    <span className="h-2 rounded-full bg-surface-2">
+                      <span className="block h-2 rounded-full bg-primary" style={{ width: `${(byStatus.get(st)! / maxStatus) * 100}%` }} />
+                    </span>
+                    <span className="text-right font-medium tabular-nums">{byStatus.get(st)}</span>
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          ) : (
+            <p className="mt-3 text-sm text-muted">Aucun prospect pour le moment. <Link href="/contacts/new" className="text-primary hover:underline">Ajouter un contact</Link></p>
+          )}
+        </section>
+      </div>
 
       <div className="grid gap-6 lg:grid-cols-3">
         <section className="pf-card p-6 lg:col-span-2">

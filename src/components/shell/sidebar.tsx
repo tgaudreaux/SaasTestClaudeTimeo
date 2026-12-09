@@ -18,8 +18,8 @@ const sections: Section[] = [
     title: "Prospection",
     items: [
       { label: "Recherche de contacts", icon: Search, soon: true },
-      { label: "Entreprises", icon: Building2, soon: true },
-      { label: "Contacts", icon: Users, soon: true },
+      { label: "Entreprises", href: "/companies", icon: Building2 },
+      { label: "Contacts", href: "/contacts", icon: Users },
       { label: "Campagnes", icon: Megaphone, soon: true },
     ],
   },
